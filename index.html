@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Solar System Explorer — Interactive 3D Orrery</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Orbitron:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Full-screen 3D canvas container -->
+    <div id="scene-container" aria-label="Interactive 3D Solar System"></div>
+
+    <!-- Projected floating 3D planet labels -->
+    <div id="labels-layer" aria-hidden="true"></div>
+
+    <!-- WebGL fallback message -->
+    <div id="webgl-error" class="modal-backdrop hidden" role="alert">
+      <div class="modal-card glass-panel">
+        <h2>3D Graphics Unavailable</h2>
+        <p id="webgl-error-message">
+          Your browser or graphics driver could not start WebGL, which is required to render the 3D Solar System.
+        </p>
+        <p class="muted">
+          Try updating your browser, enabling hardware acceleration, or opening this page in Chrome, Edge, or Firefox.
+        </p>
+      </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+      <div class="loader-orrery">
+        <div class="loader-ring ring-1"></div>
+        <div class="loader-ring ring-2"></div>
+        <div class="loader-ring ring-3"></div>
+        <div class="loader-sun"></div>
+      </div>
+      <div class="loader-brand">SOLAR SYSTEM EXPLORER</div>
+      <p id="loading-status" class="loader-status">Synthesizing planetary worlds…</p>
+      <div class="loader-bar-track">
+        <div id="loading-bar" class="loader-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="top-bar glass-panel">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="brand-core"></span>
+          <span class="brand-orbit"></span>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">SOLAR SYSTEM <span class="accent">EXPLORER</span></span>
+          <span class="brand-sub">INTERACTIVE 3D ORRERY</span>
+        </div>
+      </div>
+
+      <nav class="top-nav" aria-label="Primary navigation">
+        <button id="nav-explore" class="nav-btn active" type="button">Explore</button>
+        <button id="nav-about" class="nav-btn" type="button">About</button>
+        <button id="nav-controls" class="nav-btn" type="button">Controls</button>
+      </nav>
+
+      <div class="top-meta">
+        <span class="scale-pill" title="Sizes and distances are adjusted for comfortable 3D exploration">
+          <span class="dot"></span> Not to Scale
+        </span>
+        <button id="mobile-menu-btn" class="icon-btn mobile-only" type="button" aria-label="Toggle planet list">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Left Panel: Planet Selector & Search -->
+    <aside id="left-panel" class="left-panel glass-panel" aria-label="Celestial bodies">
+      <div class="panel-header">
+        <h2>CELESTIAL BODIES</h2>
+        <span id="body-count" class="count-badge">9</span>
+      </div>
+
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="20" y1="20" x2="16.2" y2="16.2" />
+        </svg>
+        <input
+          id="planet-search"
+          type="text"
+          placeholder="Search planet or type…"
+          autocomplete="off"
+          aria-label="Search planets"
+        />
+        <button id="search-clear" class="search-clear hidden" type="button" aria-label="Clear search">×</button>
+      </div>
+
+      <ul id="planet-list" class="planet-list" role="listbox" aria-label="Planet selection list"></ul>
+
+      <div class="panel-footer-hint">
+        <span>Keys <kbd>1</kbd>–<kbd>9</kbd> select · <kbd>0</kbd> overview</span>
+      </div>
+    </aside>
+
+    <!-- Right Panel: Selected Planet Information -->
+    <aside id="right-panel" class="right-panel glass-panel collapsed" aria-label="Selected planet information">
+      <button id="close-info-btn" class="close-btn" type="button" aria-label="Close information panel">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+
+      <div id="info-accent-bar" class="info-accent-bar"></div>
+
+      <div class="info-hero">
+        <div id="info-swatch" class="info-swatch" aria-hidden="true"></div>
+        <div class="info-title-group">
+          <span id="info-order" class="info-order">SYSTEM STAR</span>
+          <h2 id="info-name">Sun</h2>
+          <span id="info-type" class="info-type-badge">G-Type Main-Sequence Star</span>
+        </div>
+      </div>
+
+      <p id="info-summary" class="info-summary"></p>
+
+      <div class="info-actions">
+        <button id="btn-focus-planet" class="action-btn primary" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M3 12h4M17 12h4M12 3v4M12 17v4" />
+          </svg>
+          Focus Camera
+        </button>
+        <div class="prev-next-group">
+          <button id="btn-prev-planet" class="action-btn icon-only" type="button" title="Previous body" aria-label="Previous body">
+            ‹
+          </button>
+          <button id="btn-next-planet" class="action-btn icon-only" type="button" title="Next body" aria-label="Next body">
+            ›
+          </button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="info-stats"></div>
+
+      <p id="info-data-note" class="data-note"></p>
+
+      <div class="facts-section">
+        <h3>INTERESTING FACTS</h3>
+        <ul id="info-facts" class="facts-list"></ul>
+      </div>
+    </aside>
+
+    <!-- Bottom Controls Dock -->
+    <footer class="bottom-bar glass-panel" aria-label="Simulation controls">
+      <div class="control-group">
+        <button id="btn-play-pause" class="dock-btn primary-toggle" type="button" title="Pause / Resume (Space)">
+          <span id="play-icon" class="hidden" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+              <polygon points="6,4 20,12 6,20" />
+            </svg>
+          </span>
+          <span id="pause-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1" />
+              <rect x="14" y="4" width="4" height="16" rx="1" />
+            </svg>
+          </span>
+          <span id="play-pause-label">Pause</span>
+        </button>
+
+        <button id="btn-reset-view" class="dock-btn" type="button" title="Reset camera view (0 or R)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span class="btn-text">Reset View</span>
+        </button>
+      </div>
+
+      <div class="divider" aria-hidden="true"></div>
+
+      <div class="control-group speed-group">
+        <div class="speed-header">
+          <label for="speed-slider">SPEED</label>
+          <span id="speed-indicator" class="speed-indicator">1.0×</span>
+        </div>
+        <div class="speed-controls-row">
+          <input id="speed-slider" type="range" min="0.1" max="15" step="0.1" value="1" aria-label="Simulation speed" />
+          <div class="speed-presets" role="group" aria-label="Speed presets">
+            <button class="preset-btn" data-speed="0.5" type="button">0.5×</button>
+            <button class="preset-btn active" data-speed="1" type="button">1×</button>
+            <button class="preset-btn" data-speed="5" type="button">5×</button>
+            <button class="preset-btn" data-speed="10" type="button">10×</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" aria-hidden="true"></div>
+
+      <div class="control-group toggle-group">
+        <button id="btn-toggle-orbits" class="dock-btn toggle-btn active" type="button" aria-pressed="true" title="Show or hide orbital paths (O)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <ellipse cx="12" cy="12" rx="10" ry="5" />
+            <circle cx="19" cy="10" r="1.6" fill="currentColor" />
+          </svg>
+          <span class="btn-text">Orbits</span>
+        </button>
+
+        <button id="btn-toggle-labels" class="dock-btn toggle-btn active" type="button" aria-pressed="true" title="Show or hide planet labels (L)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+            <circle cx="7" cy="7" r="1.2" fill="currentColor" />
+          </svg>
+          <span class="btn-text">Labels</span>
+        </button>
+      </div>
+
+      <div class="sim-status" title="Real-time simulated Earth days passing per second">
+        <span id="status-dot" class="status-dot running"></span>
+        <span id="sim-rate-text" class="sim-rate-text">~18 days/s</span>
+      </div>
+    </footer>
+
+    <!-- Welcome Toast / Card -->
+    <div id="welcome-card" class="welcome-card glass-panel hidden" role="dialog" aria-labelledby="welcome-title">
+      <div class="welcome-badge">WELCOME ABOARD</div>
+      <h2 id="welcome-title">Explore Our Solar System</h2>
+      <p>
+        Drag to <strong>orbit</strong>, scroll to <strong>zoom</strong>, right-click drag to <strong>pan</strong>, and
+        click any planet (or pick one from the left panel) to fly in and inspect it.
+      </p>
+      <p class="welcome-note">
+        Planet sizes and distances are artistically scaled so all eight worlds can be explored together.
+      </p>
+      <button id="welcome-dismiss" class="action-btn primary full-width" type="button">Start Exploring</button>
+    </div>
+
+    <!-- About Modal -->
+    <div id="about-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="about-title">
+      <div class="modal-card glass-panel">
+        <button class="close-btn modal-close" data-close="about-modal" type="button" aria-label="Close About dialog">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+        <div class="modal-eyebrow">MISSION BRIEF</div>
+        <h2 id="about-title">About Solar System Explorer</h2>
+        <p>
+          An interactive 3D simulation built with <strong>Three.js</strong> and <strong>Vite</strong>. Every planetary
+          surface, cloud deck, ring system, asteroid belt, and starfield is generated procedurally right in your browser
+          using HTML5 Canvas and WebGL shaders—so there are no missing textures or heavy downloads.
+        </p>
+        <div class="modal-callout">
+          <strong>Scale Disclaimer:</strong> In reality, the Sun holds 99.86% of the Solar System's mass and planets
+          are tiny specks separated by vast distances. This explorer compresses distances and enlarges planets so you
+          can enjoy comparing them side by side.
+        </div>
+        <div class="modal-callout">
+          <strong>Scientific Data Note:</strong> Physical figures are based on NASA/JPL Planetary Fact Sheets. Average
+          temperatures and known moon counts are clearly labeled where approximate or time-sensitive (new small outer
+          moons are still discovered periodically).
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls Modal -->
+    <div id="controls-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="controls-title">
+      <div class="modal-card glass-panel">
+        <button class="close-btn modal-close" data-close="controls-modal" type="button" aria-label="Close Controls dialog">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+        <div class="modal-eyebrow">FLIGHT DECK</div>
+        <h2 id="controls-title">Controls & Shortcuts</h2>
+        <div class="controls-table">
+          <div class="ctrl-row"><span>Rotate camera</span><strong>Left-click drag / 1-finger drag</strong></div>
+          <div class="ctrl-row"><span>Zoom in / out</span><strong>Mouse wheel / Pinch</strong></div>
+          <div class="ctrl-row"><span>Pan across space</span><strong>Right-click drag / 2-finger drag</strong></div>
+          <div class="ctrl-row"><span>Select & focus planet</span><strong>Click planet or label</strong></div>
+          <div class="ctrl-row"><span>Select body by number</span><span><kbd>1</kbd> Sun … <kbd>9</kbd> Neptune</span></div>
+          <div class="ctrl-row"><span>Pause / Resume orbits</span><span><kbd>Space</kbd></span></div>
+          <div class="ctrl-row"><span>Reset camera overview</span><span><kbd>0</kbd> or <kbd>R</kbd></span></div>
+          <div class="ctrl-row"><span>Toggle orbital paths</span><span><kbd>O</kbd></span></div>
+          <div class="ctrl-row"><span>Toggle planet labels</span><span><kbd>L</kbd></span></div>
+          <div class="ctrl-row"><span>Close panel / modal</span><span><kbd>Esc</kbd></span></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
